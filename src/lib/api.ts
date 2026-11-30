@@ -36,7 +36,7 @@ const CATEGORIES: TipCategory[] = [
 ];
 const COPILOT_MODES: CopilotTargetMode[] = ['m365', 'web', 'studio'];
 const RESOURCE_TYPES: ResourceType[] = ['article', 'guide', 'agent', 'video', 'outil', 'podcast'];
-const MEDIA_KINDS: TipMediaKind[] = ['youtube', 'embed', 'image', 'link'];
+const MEDIA_KINDS: TipMediaKind[] = ['youtube', 'embed', 'image', 'link', 'podcast'];
 const SLIDE_THEMES: QuizSlide['theme'][] = ['light', 'dark', 'green'];
 
 const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
@@ -48,14 +48,27 @@ const optStr = (v: unknown): string | undefined =>
 function normalizeMedia(raw: unknown): TipMedia | undefined {
   const m = obj(raw);
   if (!m) return undefined;
-  const url = str(m.url).trim();
-  if (!url || !MEDIA_KINDS.includes(m.kind as TipMediaKind)) return undefined;
+  if (!MEDIA_KINDS.includes(m.kind as TipMediaKind)) return undefined;
+  const kind = m.kind as TipMediaKind;
+  const httpsOnly = (v: unknown) => {
+    const u = str(v).trim();
+    return /^https:\/\//i.test(u) ? u : undefined;
+  };
+  let podcast: TipMedia['podcast'];
+  if (kind === 'podcast') {
+    const p = obj(m.podcast) ?? {};
+    podcast = { spotify: httpsOnly(p.spotify), deezer: httpsOnly(p.deezer), apple: httpsOnly(p.apple) };
+  }
+  // A podcast may have no generic url: fall back to its first platform link
+  const url = str(m.url).trim() || podcast?.spotify || podcast?.deezer || podcast?.apple || '';
+  if (!url) return undefined;
   return {
-    kind: m.kind as TipMediaKind,
+    kind,
     url,
     title: optStr(m.title),
     caption: optStr(m.caption),
     ctaLabel: optStr(m.ctaLabel),
+    ...(podcast ? { podcast } : {}),
   };
 }
 

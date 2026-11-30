@@ -25,6 +25,8 @@ interface AdventThreeGridProps {
   onWeekendClick: (date: string) => void;
   /** Date of the "thank you" tile shown after the last day (calendar layout only). */
   finaleDate?: string;
+  /** true until the finale date is reached: the tile is shown but cannot be opened. */
+  finaleLocked?: boolean;
   onFinaleClick?: () => void;
 }
 
@@ -276,7 +278,7 @@ function buildWeekendBandTexture(dates: string[], aspect: number, maxAnisotropy:
 }
 
 /** Gold "thank you" tile closing the calendar. */
-function buildFinaleTexture(date: string, maxAnisotropy: number) {
+function buildFinaleTexture(date: string, locked: boolean, maxAnisotropy: number) {
   const w = TEX_W;
   const h = TEX_H;
   const canvas = document.createElement('canvas');
@@ -325,6 +327,22 @@ function buildFinaleTexture(date: string, maxAnisotropy: number) {
   ctx.fillStyle = PALETTE.red;
   ctx.font = `600 190px Fraunces, Georgia, serif`;
   ctx.fillText(String(Number(date.slice(8, 10))), 36, 236);
+
+  if (locked) {
+    // Not yet: frosted veil + lock + opening date
+    ctx.fillStyle = 'rgba(20, 61, 45, 0.55)';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = PALETTE.cream;
+    ctx.font = `600 190px Fraunces, Georgia, serif`;
+    ctx.fillText(String(Number(date.slice(8, 10))), 36, 236);
+    ctx.font = `600 40px Inter, system-ui, sans-serif`;
+    ctx.fillStyle = 'rgba(251, 246, 236, 0.85)';
+    ctx.fillText('Une surprise vous attend…', 44, 300);
+    drawLock(ctx, 44 + 26, h - 44 - 30, 52, PALETTE.cream);
+    ctx.font = `600 34px Inter, system-ui, sans-serif`;
+    ctx.fillText(`Le ${formatShortFR(date)}`, 44 + 72, h - 44 - 18);
+    return finishTexture(canvas, maxAnisotropy);
+  }
 
   ctx.fillStyle = PALETTE.ink;
   ctx.font = `600 64px Fraunces, Georgia, serif`;
@@ -511,6 +529,7 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
   onLockedClick,
   onWeekendClick,
   finaleDate,
+  finaleLocked = false,
   onFinaleClick,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -555,7 +574,10 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
     targetParallax: { x: 0, y: 0 },
   });
 
-  const layoutSignature = `${mode}|${calendarLayout}|${rangeStart}|${rangeEnd}|${finaleDate ?? ''}|${tips
+  const finaleLockedRef = useRef(finaleLocked);
+  finaleLockedRef.current = finaleLocked;
+
+  const layoutSignature = `${mode}|${calendarLayout}|${rangeStart}|${rangeEnd}|${finaleDate ?? ''}|${finaleLocked}|${tips
     .map((t) => t.date)
     .join(',')}`;
 
@@ -624,7 +646,7 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
         tex = buildCardFaceTexture(tip, activeDay, isOpened, bookmarkedDays.includes(tip.day), maxAnisotropy);
       } else if (cell.kind === 'finale') {
         sideHex = '#9A6B12';
-        tex = buildFinaleTexture(cell.date, maxAnisotropy);
+        tex = buildFinaleTexture(cell.date, finaleLocked, maxAnisotropy);
       } else if (cell.kind === 'weekend') {
         tex = buildWeekendTexture(cell.date, cell.w / cell.h, maxAnisotropy);
       } else {
@@ -671,7 +693,7 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
       if (!hit) {
         renderer.domElement.style.cursor = 'default';
       } else if (hit.userData.kind === 'finale') {
-        renderer.domElement.style.cursor = 'pointer';
+        renderer.domElement.style.cursor = finaleLockedRef.current ? 'not-allowed' : 'pointer';
       } else if (hit.userData.kind !== 'card') {
         renderer.domElement.style.cursor = 'default';
       } else {
@@ -701,6 +723,7 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
       const key = hit.userData.key as string;
       const date = hit.userData.date as string;
       if (hit.userData.kind === 'finale') {
+        if (finaleLockedRef.current) sceneStateRef.current.wiggleEnd.set(key, performance.now() + 450);
         callbacksRef.current.onFinaleClick?.();
         return;
       }
@@ -761,10 +784,10 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
         const isCard = mesh.userData.kind === 'card' || isFinale;
         const isHovered = sceneStateRef.current.hoveredKey === key;
         const tip = mesh.userData.kind === 'card' ? findTip(mesh.userData.date as string) : undefined;
-        const locked = isFinale ? false : !tip || isTipLocked(tip, activeDayRef.current);
+        const locked = isFinale ? finaleLockedRef.current : !tip || isTipLocked(tip, activeDayRef.current);
 
-        // the thank-you tile gently "breathes" to invite a click
-        const baseZ = isFinale ? 0.06 + Math.sin(now / 520) * 0.06 : isCard ? 0 : -0.07;
+        // once open, the thank-you tile gently "breathes" to invite a click
+        const baseZ = isFinale && !locked ? 0.06 + Math.sin(now / 520) * 0.06 : isCard ? 0 : -0.07;
         const targetZ = baseZ + (isHovered && isCard ? (locked ? 0.08 : 0.3) : 0);
         const targetRx = isHovered && isCard && !locked ? -0.08 : 0;
         const targetRy = isHovered && isCard && !locked ? 0.1 : 0;

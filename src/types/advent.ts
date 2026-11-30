@@ -26,7 +26,14 @@ export type ResourceType = 'article' | 'guide' | 'agent' | 'video' | 'outil' | '
  *  - link    : `url` = external page, rendered as a big "poster" call-to-action
  *              (for replays that cannot be embedded, ex: arte.tv, lcp.fr)
  */
-export type TipMediaKind = 'youtube' | 'embed' | 'image' | 'link';
+export type TipMediaKind = 'youtube' | 'embed' | 'image' | 'link' | 'podcast';
+
+/** Listening links of a podcast (episode or show URLs). */
+export interface PodcastLinks {
+  spotify?: string;
+  deezer?: string;
+  apple?: string;
+}
 
 export interface TipMedia {
   kind: TipMediaKind;
@@ -34,6 +41,8 @@ export interface TipMedia {
   title?: string;
   caption?: string; // ex: "Micode • 38 min"
   ctaLabel?: string; // only for kind 'link' (default "Regarder")
+  /** Only for kind 'podcast': one link per platform (url = first available, used as fallback). */
+  podcast?: PodcastLinks;
 }
 
 /** Mini slide mock rendered in CSS (used by "spot the AI slide" challenges). */

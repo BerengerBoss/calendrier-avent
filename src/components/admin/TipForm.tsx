@@ -37,6 +37,7 @@ const MEDIA_KINDS: { id: TipMediaKind; label: string }[] = [
   { id: 'embed', label: 'Iframe intégrable' },
   { id: 'image', label: 'Image' },
   { id: 'link', label: 'Lien « affiche » (replay non intégrable)' },
+  { id: 'podcast', label: 'Podcast (Spotify, Deezer, Apple)' },
 ];
 
 const QUIZ_EXAMPLE: TipQuiz = {
@@ -420,16 +421,47 @@ export const TipForm: React.FC<TipFormProps> = ({ content, dayNumber, onChange, 
                 ))}
               </select>
             </div>
-            <div>
-              <label className="block text-[11px] font-bold mb-1">URL</label>
-              <input
-                type="url"
-                value={media.url}
-                onChange={(e) => patchMedia({ url: e.target.value })}
-                placeholder="https://…"
-                className={`${smallInputCls} font-mono`}
-              />
-            </div>
+            {media.kind !== 'podcast' && (
+              <div>
+                <label className="block text-[11px] font-bold mb-1">URL</label>
+                <input
+                  type="url"
+                  value={media.url}
+                  onChange={(e) => patchMedia({ url: e.target.value })}
+                  placeholder="https://…"
+                  className={`${smallInputCls} font-mono`}
+                />
+              </div>
+            )}
+            {media.kind === 'podcast' && (
+              <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {(
+                  [
+                    ['spotify', 'Lien Spotify', 'https://open.spotify.com/episode/…'],
+                    ['deezer', 'Lien Deezer', 'https://www.deezer.com/fr/episode/…'],
+                    ['apple', 'Lien Apple Podcasts', 'https://podcasts.apple.com/…'],
+                  ] as const
+                ).map(([key, label, ph]) => (
+                  <div key={key}>
+                    <label className="block text-[11px] font-bold mb-1">{label}</label>
+                    <input
+                      type="url"
+                      value={media.podcast?.[key] ?? ''}
+                      placeholder={ph}
+                      onChange={(e) => {
+                        const podcast = { ...(media.podcast ?? {}), [key]: e.target.value.trim() || undefined };
+                        patchMedia({ podcast, url: podcast.spotify || podcast.deezer || podcast.apple || '' });
+                      }}
+                      className={`${smallInputCls} font-mono`}
+                    />
+                  </div>
+                ))}
+                <p className="sm:col-span-3 text-[11px] text-[#1C2B24]/60">
+                  Un lien d&apos;épisode Spotify (ou Deezer) affiche un lecteur intégré dans la case ; chaque lien ajoute un bouton
+                  d&apos;écoute. Laissez vide les plateformes non disponibles.
+                </p>
+              </div>
+            )}
             <div>
               <label className="block text-[11px] font-bold mb-1">Titre</label>
               <input type="text" value={media.title ?? ''} onChange={(e) => patchMedia({ title: e.target.value })} className={smallInputCls} />

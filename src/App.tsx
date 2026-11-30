@@ -434,7 +434,15 @@ function CalendarApp() {
   // ------------------------------------------------------------------
   //  Derived calendar view
   // ------------------------------------------------------------------
-  const cal = settings ?? DEFAULT_SETTINGS;
+  // In December the last box is the 23rd at most: the 24th is always the "Merci" tile,
+  // even if the database still says 24 (the clamped value is also what the admin sees/saves)
+  const cal = useMemo(() => {
+    const base = settings ?? DEFAULT_SETTINGS;
+    const lastBox = `${base.start_date.slice(0, 4)}-12-23`;
+    return base.start_date.slice(5, 7) === '12' && base.end_date > lastBox
+      ? { ...base, end_date: lastBox }
+      : base;
+  }, [settings]);
   const realToday = serverToday ?? parisTodayISO();
   const previewActive = isAdmin && preview !== null;
   const viewDate = previewActive && preview ? preview.date : realToday;
@@ -451,6 +459,10 @@ function CalendarApp() {
   );
   // The working day after the last box hosts the "thank you" tile (ex: 24 Dec)
   const finaleDate = useMemo(() => {
+    const christmasEve = `${cal.end_date.slice(0, 4)}-12-24`;
+    if (cal.end_date.slice(5, 7) === '12' && isWorkingDay(christmasEve) && christmasEve > cal.end_date) {
+      return christmasEve;
+    }
     let d = addDays(cal.end_date, 1);
     for (let i = 0; i < 7 && !isWorkingDay(d); i++) d = addDays(d, 1);
     return d;
@@ -557,6 +569,16 @@ function CalendarApp() {
           } à être grattée${toScratchCount > 1 ? 's' : ''} !`
         : '🎄 Toutes les cases disponibles ont été découvertes !'
     );
+  };
+
+  // Locked until its date, like every other box (admin "tout déverrouiller" / share link open it)
+  const finaleLocked = !unlockAll && viewDate < finaleDate;
+  const handleFinaleClick = () => {
+    if (finaleLocked) {
+      showToast(`🎁 Patience ! La surprise s’ouvre le ${formatDayMonthFR(finaleDate)}.`);
+      return;
+    }
+    setShowFinale(true);
   };
 
   const handleWeekendClick = (date: string) => {
@@ -889,7 +911,8 @@ function CalendarApp() {
               onLockedClick={handleLockedClick}
               onWeekendClick={handleWeekendClick}
               finaleDate={finaleDate}
-              onFinaleClick={() => setShowFinale(true)}
+              finaleLocked={finaleLocked}
+              onFinaleClick={handleFinaleClick}
             />
           )}
         </main>

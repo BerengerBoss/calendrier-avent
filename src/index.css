@@ -305,3 +305,16 @@
   .finale-rays, .finale-star, .finale-float { animation: none !important; }
   .finale-in { animation-duration: 0.01s; }
 }
+
+/* Podcast card equalizer */
+@keyframes podcast-eq {
+  0%, 100% { height: 4px; }
+  50% { height: 14px; }
+}
+.podcast-bar {
+  height: 8px;
+  animation: podcast-eq 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .podcast-bar { animation: none; }
+}
