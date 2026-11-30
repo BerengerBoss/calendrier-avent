@@ -137,8 +137,26 @@ export const EMPTY_TIP_CONTENT: TipContent = {
   badgeTag: '',
 };
 
+/**
+ * The practice was renamed "Human Capital": every former wording stored in the database
+ * ("Transfo & Change", "Transformation & Change", "Transfo et Change", "T&C" as a practice)
+ * is displayed with the new name. Saving a card from the admin writes the new name back.
+ */
+const OLD_PRACTICE_RE = /Transfo(?:rmation)?\s*(?:&amp;|&|et|and)\s*Change/gi;
+export function rebrand(text: string): string {
+  return text.replace(OLD_PRACTICE_RE, 'Human Capital');
+}
+function rebrandDeep(value: unknown): unknown {
+  if (typeof value === 'string') return rebrand(value);
+  if (Array.isArray(value)) return value.map(rebrandDeep);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, rebrandDeep(v)]));
+  }
+  return value;
+}
+
 export function normalizeTipContent(raw: unknown): TipContent {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const r = (raw && typeof raw === 'object' ? rebrandDeep(raw) : {}) as Record<string, unknown>;
   const category = CATEGORIES.includes(r.category as TipCategory)
     ? (r.category as TipCategory)
     : EMPTY_TIP_CONTENT.category;
@@ -163,7 +181,7 @@ export function normalizeTipContent(raw: unknown): TipContent {
   return {
     title: str(r.title),
     category,
-    practice: str(r.practice),
+    practice: /^\s*T\s*&\s*C\s*$/i.test(str(r.practice)) ? 'Human Capital' : str(r.practice),
     emoji: str(r.emoji, '🎁') || '🎁',
     summary: str(r.summary),
     content: str(r.content),
@@ -214,8 +232,9 @@ export async function fetchSettings(): Promise<CalendarSettings> {
   if (error) fail('Lecture des réglages impossible', error);
   if (!data) return DEFAULT_SETTINGS;
   return {
-    title: str(data.title) || DEFAULT_SETTINGS.title,
-    subtitle: str(data.subtitle),
+    // former title ("Calendrier de l’Avent • Transfo & Change"…) => the new official one
+    title: /transfo/i.test(str(data.title)) ? DEFAULT_SETTINGS.title : str(data.title) || DEFAULT_SETTINGS.title,
+    subtitle: rebrand(str(data.subtitle)),
     start_date: isISODate(data.start_date) ? data.start_date : DEFAULT_SETTINGS.start_date,
     end_date: isISODate(data.end_date) ? data.end_date : DEFAULT_SETTINGS.end_date,
   };

@@ -72,6 +72,10 @@ update public.settings
 update public.settings
    set end_date = '2026-12-23'
  where id = 1 and end_date = '2026-12-24';
+update public.settings
+   set subtitle = regexp_replace(subtitle, 'Transfo(rmation)?\s*(&|et|and)\s*Change', 'Human Capital', 'gi')
+ where id = 1 and subtitle ~* 'transfo';
+
 
 drop trigger if exists settings_updated_at on public.settings;
 create trigger settings_updated_at before update on public.settings
@@ -88,6 +92,14 @@ create table if not exists public.cards (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Renommage : toute mention de l'ancien nom du pôle dans le contenu des cases devient « Human Capital »
+update public.cards
+   set content = regexp_replace(content::text, 'Transfo(rmation)?\s*(&|et|and)\s*Change', 'Human Capital', 'gi')::jsonb
+ where content::text ~* 'transfo(rmation)?\s*(&|et|and)\s*change';
+update public.cards
+   set content = jsonb_set(content, '{practice}', '"Human Capital"')
+ where content->>'practice' ~* '^\s*T\s*&\s*C\s*$';
 
 drop trigger if exists cards_updated_at on public.cards;
 create trigger cards_updated_at before update on public.cards
