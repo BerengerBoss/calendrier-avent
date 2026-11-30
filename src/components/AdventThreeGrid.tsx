@@ -23,6 +23,9 @@ interface AdventThreeGridProps {
   onSelect: (tip: AdventTip) => void;
   onLockedClick: (tip: AdventTip) => void;
   onWeekendClick: (date: string) => void;
+  /** Date of the "thank you" tile shown after the last day (calendar layout only). */
+  finaleDate?: string;
+  onFinaleClick?: () => void;
 }
 
 function drawWrappedText(
@@ -272,6 +275,74 @@ function buildWeekendBandTexture(dates: string[], aspect: number, maxAnisotropy:
   return finishTexture(canvas, maxAnisotropy);
 }
 
+/** Gold "thank you" tile closing the calendar. */
+function buildFinaleTexture(date: string, maxAnisotropy: number) {
+  const w = TEX_W;
+  const h = TEX_H;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, '#E8BD5C');
+  g.addColorStop(0.55, PALETTE.gold);
+  g.addColorStop(1, '#B9872F');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+
+  // radiating light
+  ctx.save();
+  ctx.translate(w * 0.68, h * 0.38);
+  ctx.fillStyle = 'rgba(255, 248, 225, 0.22)';
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI / 6);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-40, -520);
+    ctx.lineTo(40, -520);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // four-point star
+  const star = (cx: number, cy: number, r: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.quadraticCurveTo(cx, cy, cx + r * 0.9, cy);
+    ctx.quadraticCurveTo(cx, cy, cx, cy + r);
+    ctx.quadraticCurveTo(cx, cy, cx - r * 0.9, cy);
+    ctx.quadraticCurveTo(cx, cy, cx, cy - r);
+    ctx.fill();
+  };
+  star(w * 0.68, h * 0.38, 110, PALETTE.cream);
+  star(w * 0.86, h * 0.17, 34, PALETTE.cream);
+  star(w * 0.5, h * 0.2, 22, PALETTE.cream);
+
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.red;
+  ctx.font = `600 190px Fraunces, Georgia, serif`;
+  ctx.fillText(String(Number(date.slice(8, 10))), 36, 236);
+
+  ctx.fillStyle = PALETTE.ink;
+  ctx.font = `600 64px Fraunces, Georgia, serif`;
+  ctx.fillText('Merci !', 44, h - 132);
+  // pill CTA
+  const label = 'Ouvrir la surprise';
+  ctx.font = `700 34px Inter, system-ui, sans-serif`;
+  const cw = ctx.measureText(label).width + 56;
+  ctx.fillStyle = PALETTE.red;
+  ctx.beginPath();
+  ctx.roundRect(44, h - 108, cw, 66, 33);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 44 + 28, h - 108 + 35);
+  return finishTexture(canvas, maxAnisotropy);
+}
+
 const edgeColorFor = (locked: boolean, opened: boolean) =>
   opened ? PALETTE.creamDark : locked ? PALETTE.greenDark : PALETTE.redDark;
 
@@ -282,7 +353,7 @@ type LayoutMode = 'wide' | 'medium' | 'narrow';
 
 interface Cell {
   key: string;
-  kind: 'card' | 'weekend' | 'band';
+  kind: 'card' | 'weekend' | 'band' | 'finale';
   date: string; // card/weekend date, or Saturday for a band
   dates?: string[]; // band only
   x: number; // centre, world units
@@ -315,7 +386,8 @@ function computeLayout(
   mode: LayoutMode,
   calendarLayout: boolean,
   rangeStart: string,
-  rangeEnd: string
+  rangeEnd: string,
+  finaleDate?: string
 ): { cells: Cell[]; totalW: number; totalH: number } {
   // Top-left based rectangles first, centred at the end
   const out: (Omit<Cell, 'x' | 'y'> & { left: number; top: number })[] = [];
@@ -339,9 +411,14 @@ function computeLayout(
     const rows = Math.max(1, Math.ceil(tips.length / cols));
     cursorY = rows * CARD_H + (rows - 1) * GAP_Y;
   } else {
+    // The "thank you" tile sits right after the last day, like a regular box
+    const kindFor = (date: string): Cell['kind'] => (date === finaleDate ? 'finale' : 'card');
+    const keyFor = (date: string) => (date === finaleDate ? `f:${date}` : `c:${date}`);
+    const entries = finaleDate ? [...tips, { date: finaleDate } as AdventTip] : tips;
+
     // Group by ISO week (Monday)
     const weeks = new Map<string, AdventTip[]>();
-    for (const t of tips) {
+    for (const t of entries) {
       const monday = addDays(t.date, -(isoWeekday(t.date) - 1));
       const list = weeks.get(monday) ?? [];
       list.push(t);
@@ -373,7 +450,7 @@ function computeLayout(
         for (let wd = 1; wd <= 7; wd++) {
           const date = addDays(monday, wd - 1);
           if (byDate.has(date)) {
-            out.push({ key: `c:${date}`, kind: 'card', date, w: CARD_W, h: CARD_H, left: colLeft[wd - 1], top: cursorY });
+            out.push({ key: keyFor(date), kind: kindFor(date), date, w: CARD_W, h: CARD_H, left: colLeft[wd - 1], top: cursorY });
           } else if (wd >= 6 && date >= rangeStart && date <= rangeEnd) {
             out.push({ key: `w:${date}`, kind: 'weekend', date, w: WEEKEND_W, h: CARD_H, left: colLeft[wd - 1], top: cursorY });
           }
@@ -384,14 +461,14 @@ function computeLayout(
           for (const t of weekTips) {
             const wd = isoWeekday(t.date);
             if (wd > 5) continue;
-            out.push({ key: `c:${t.date}`, kind: 'card', date: t.date, w: CARD_W, h: CARD_H, left: colLeft[wd - 1], top: cursorY });
+            out.push({ key: keyFor(t.date), kind: kindFor(t.date), date: t.date, w: CARD_W, h: CARD_H, left: colLeft[wd - 1], top: cursorY });
           }
           cursorY += CARD_H;
         } else {
           weekTips.forEach((t, i) => {
             out.push({
-              key: `c:${t.date}`,
-              kind: 'card',
+              key: keyFor(t.date),
+              kind: kindFor(t.date),
               date: t.date,
               w: CARD_W,
               h: CARD_H,
@@ -433,6 +510,8 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
   onSelect,
   onLockedClick,
   onWeekendClick,
+  finaleDate,
+  onFinaleClick,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = React.useState<LayoutMode>(() =>
@@ -449,8 +528,8 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
     return () => window.removeEventListener('resize', update);
   }, []);
 
-  const callbacksRef = useRef({ onSelect, onLockedClick, onWeekendClick });
-  callbacksRef.current = { onSelect, onLockedClick, onWeekendClick };
+  const callbacksRef = useRef({ onSelect, onLockedClick, onWeekendClick, onFinaleClick });
+  callbacksRef.current = { onSelect, onLockedClick, onWeekendClick, onFinaleClick };
 
   const activeDayRef = useRef(activeDay);
   activeDayRef.current = activeDay;
@@ -476,7 +555,7 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
     targetParallax: { x: 0, y: 0 },
   });
 
-  const layoutSignature = `${mode}|${calendarLayout}|${rangeStart}|${rangeEnd}|${tips
+  const layoutSignature = `${mode}|${calendarLayout}|${rangeStart}|${rangeEnd}|${finaleDate ?? ''}|${tips
     .map((t) => t.date)
     .join(',')}`;
 
@@ -489,7 +568,8 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
       mode,
       calendarLayout,
       rangeStart,
-      rangeEnd
+      rangeEnd,
+      calendarLayout ? finaleDate : undefined
     );
     const margin = MARGINS[mode];
     const worldW = totalW + 2 * margin.x;
@@ -530,7 +610,7 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
     const tipByDate = new Map(tipsRef.current.map((t) => [t.date, t]));
 
     for (const cell of cells) {
-      const depth = cell.kind === 'card' ? 0.3 : 0.12;
+      const depth = cell.kind === 'card' || cell.kind === 'finale' ? 0.3 : 0.12;
       const geo = new THREE.BoxGeometry(cell.w, cell.h, depth);
       geometries.push(geo);
 
@@ -542,6 +622,9 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
         const isOpened = !isFuture && openedDays.includes(tip.day);
         sideHex = edgeColorFor(isFuture, isOpened);
         tex = buildCardFaceTexture(tip, activeDay, isOpened, bookmarkedDays.includes(tip.day), maxAnisotropy);
+      } else if (cell.kind === 'finale') {
+        sideHex = '#9A6B12';
+        tex = buildFinaleTexture(cell.date, maxAnisotropy);
       } else if (cell.kind === 'weekend') {
         tex = buildWeekendTexture(cell.date, cell.w / cell.h, maxAnisotropy);
       } else {
@@ -554,7 +637,7 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
       const frontMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.32, metalness: 0.04 });
       // BoxGeometry material order: [+x, -x, +y, -y, +z (front), -z (back)]
       const mesh = new THREE.Mesh(geo, [sideMat, sideMat, sideMat, sideMat, frontMat, backMat]);
-      mesh.position.set(cell.x, cell.y, cell.kind === 'card' ? 0 : -0.07);
+      mesh.position.set(cell.x, cell.y, cell.kind === 'card' || cell.kind === 'finale' ? 0 : -0.07);
       mesh.userData = { key: cell.key, kind: cell.kind, date: cell.date };
       scene.add(mesh);
       meshes.set(cell.key, mesh);
@@ -587,6 +670,8 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
       sceneStateRef.current.hoveredKey = hit ? (hit.userData.key as string) : null;
       if (!hit) {
         renderer.domElement.style.cursor = 'default';
+      } else if (hit.userData.kind === 'finale') {
+        renderer.domElement.style.cursor = 'pointer';
       } else if (hit.userData.kind !== 'card') {
         renderer.domElement.style.cursor = 'default';
       } else {
@@ -615,6 +700,10 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
       if (!hit) return;
       const key = hit.userData.key as string;
       const date = hit.userData.date as string;
+      if (hit.userData.kind === 'finale') {
+        callbacksRef.current.onFinaleClick?.();
+        return;
+      }
       if (hit.userData.kind !== 'card') {
         sceneStateRef.current.wiggleEnd.set(key, performance.now() + 450);
         callbacksRef.current.onWeekendClick(date);
@@ -668,12 +757,14 @@ export const AdventThreeGrid: React.FC<AdventThreeGridProps> = ({
       camera.lookAt(0, 0, 0);
 
       meshes.forEach((mesh, key) => {
-        const isCard = mesh.userData.kind === 'card';
+        const isFinale = mesh.userData.kind === 'finale';
+        const isCard = mesh.userData.kind === 'card' || isFinale;
         const isHovered = sceneStateRef.current.hoveredKey === key;
-        const tip = isCard ? findTip(mesh.userData.date as string) : undefined;
-        const locked = !tip || isTipLocked(tip, activeDayRef.current);
+        const tip = mesh.userData.kind === 'card' ? findTip(mesh.userData.date as string) : undefined;
+        const locked = isFinale ? false : !tip || isTipLocked(tip, activeDayRef.current);
 
-        const baseZ = isCard ? 0 : -0.07;
+        // the thank-you tile gently "breathes" to invite a click
+        const baseZ = isFinale ? 0.06 + Math.sin(now / 520) * 0.06 : isCard ? 0 : -0.07;
         const targetZ = baseZ + (isHovered && isCard ? (locked ? 0.08 : 0.3) : 0);
         const targetRx = isHovered && isCard && !locked ? -0.08 : 0;
         const targetRy = isHovered && isCard && !locked ? 0.1 : 0;

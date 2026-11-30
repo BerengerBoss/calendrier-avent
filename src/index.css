@@ -239,3 +239,69 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #1F5A43;
 }
+
+/* ---- Finale (thank-you show on the last tile) ---- */
+.finale-backdrop {
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(217, 164, 65, 0.28), transparent 55%),
+    radial-gradient(ellipse at 50% 120%, rgba(168, 32, 26, 0.45), transparent 60%),
+    #082A20;
+  animation: finale-fade 0.7s ease-out both;
+}
+@keyframes finale-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.finale-rays {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 220vmax;
+  height: 220vmax;
+  margin: -110vmax 0 0 -110vmax;
+  background: repeating-conic-gradient(from 0deg, rgba(242, 201, 107, 0.13) 0deg 6deg, transparent 6deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 45%);
+  mask-image: radial-gradient(circle, #000 0%, transparent 45%);
+  animation: finale-spin 60s linear infinite;
+}
+@keyframes finale-spin {
+  to { transform: rotate(360deg); }
+}
+.finale-star {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: #F2C96B;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  animation: finale-twinkle 2.8s ease-in-out infinite;
+}
+@keyframes finale-twinkle {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 1; }
+}
+.finale-in {
+  opacity: 0;
+  animation: finale-rise 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.15) forwards;
+}
+@keyframes finale-rise {
+  from { opacity: 0; transform: translateY(28px) scale(0.94); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.finale-title {
+  background: linear-gradient(180deg, #FFF3CF 0%, #F2C96B 45%, #C48A2C 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 30px rgba(242, 201, 107, 0.45));
+}
+.finale-float {
+  animation: finale-rise 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.15) forwards, finale-bob 4s ease-in-out 1s infinite;
+}
+@keyframes finale-bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-12px) rotate(2deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finale-rays, .finale-star, .finale-float { animation: none !important; }
+  .finale-in { animation-duration: 0.01s; }
+}

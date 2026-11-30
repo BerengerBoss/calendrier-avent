@@ -1,5 +1,5 @@
 -- =====================================================================
---  Calendrier de l'Avent Deloitte Transfo & Change — schéma Supabase
+--  Calendrier de l'Avent Deloitte Human Capital | schéma Supabase
 --  À exécuter UNE fois dans Supabase > SQL Editor (ré-exécutable sans casse).
 -- =====================================================================
 
@@ -51,10 +51,10 @@ as $$ select exists (select 1 from public.admins where user_id = auth.uid()) $$;
 -- ---------------------------------------------------------------------
 create table if not exists public.settings (
   id int primary key default 1 check (id = 1),
-  title text not null default 'Le Calendrier de l’Avent de l’IA',
+  title text not null default 'Calendrier de l’Avent - Human Capital',
   subtitle text not null default 'Chaque jour ouvré, grattez une case pour découvrir une astuce concrète, un usage Copilot ou une ressource utile en mission.',
   start_date date not null default '2026-12-01',
-  end_date date not null default '2026-12-24',
+  end_date date not null default '2026-12-23',
   updated_at timestamptz not null default now(),
   constraint settings_range check (
     end_date >= start_date
@@ -63,6 +63,15 @@ create table if not exists public.settings (
 );
 
 insert into public.settings (id) values (1) on conflict (id) do nothing;
+
+-- Mise à jour 2026 : nouveau nom (Human Capital) et fin du calendrier le 23/12
+-- (le 24 devient la case « Merci » animée, sans contenu). Ne touche qu'aux anciennes valeurs.
+update public.settings
+   set title = 'Calendrier de l’Avent - Human Capital'
+ where id = 1 and (title ilike '%transfo%' or title = 'Le Calendrier de l’Avent de l’IA');
+update public.settings
+   set end_date = '2026-12-23'
+ where id = 1 and end_date = '2026-12-24';
 
 drop trigger if exists settings_updated_at on public.settings;
 create trigger settings_updated_at before update on public.settings

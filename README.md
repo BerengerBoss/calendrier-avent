@@ -1,4 +1,4 @@
-# Calendrier de l'Avent — Deloitte Transfo & Change
+# Calendrier de l'Avent | Deloitte Human Capital
 
 Front statique (React + Vite) hébergé sur **GitHub Pages** (lien HTTPS), back-end **Supabase**
 (base Postgres + authentification admin + règles de sécurité).

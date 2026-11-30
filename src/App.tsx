@@ -56,6 +56,8 @@ import {
   saveVisitor,
 } from './utils/storage';
 import {
+  addDays,
+  isWorkingDay,
   computeActiveDay,
   dayOfMonth,
   diffDays,
@@ -71,6 +73,7 @@ import { PastTipsDrawer } from './components/PastTipsDrawer';
 import { BackofficeAuthModal } from './components/BackofficeAuthModal';
 import { BackofficeStudio } from './components/BackofficeStudio';
 import { NameGateModal } from './components/NameGateModal';
+import { FinaleCelebration } from './components/FinaleCelebration';
 
 type GridFilter = 'all' | 'to-scratch' | 'opened' | 'locked';
 
@@ -153,6 +156,7 @@ function CalendarApp() {
   const [showBackoffice, setShowBackoffice] = useState(false);
   const [gridFilter, setGridFilter] = useState<GridFilter>('all');
   const [toast, setToast] = useState<string | null>(null);
+  const [showFinale, setShowFinale] = useState(false);
 
   const visitorRef = useRef<Visitor | null>(null);
   visitorRef.current = visitor;
@@ -445,6 +449,12 @@ function CalendarApp() {
     () => listWorkingDays(cal.start_date, cal.end_date),
     [cal.start_date, cal.end_date]
   );
+  // The working day after the last box hosts the "thank you" tile (ex: 24 Dec)
+  const finaleDate = useMemo(() => {
+    let d = addDays(cal.end_date, 1);
+    for (let i = 0; i < 7 && !isWorkingDay(d); i++) d = addDays(d, 1);
+    return d;
+  }, [cal.end_date]);
 
   const tips = useMemo<AdventTip[]>(() => {
     const source = shareActive && sharedCards ? sharedCards : cards;
@@ -761,14 +771,14 @@ function CalendarApp() {
               <button
                 type="button"
                 onClick={handleEmblemClick}
-                title="Deloitte Transformation & Change"
+                title="Deloitte Human Capital"
                 className="flex items-center gap-3 h-9 cursor-pointer text-left"
               >
                 <span className="text-[26px] sm:text-[30px] font-bold tracking-tight text-black leading-none" style={{ fontFamily: 'Inter, Arial, sans-serif' }}>
                   Deloitte<span className="text-[#86BC25]">.</span>
                 </span>
                 <span aria-hidden className="w-px h-6 bg-[#1C2B24]/20" />
-                <span className="text-sm sm:text-[15px] font-medium leading-none text-[#1C2B24]/80">Transformation &amp; Change</span>
+                <span className="text-sm sm:text-[15px] font-medium leading-none text-[#1C2B24]/80">Human Capital</span>
               </button>
               <div className="flex items-center gap-4 h-9 text-sm leading-none text-[#1C2B24]/70">
                 <span className="inline-flex items-center gap-1.5 capitalize">
@@ -878,6 +888,8 @@ function CalendarApp() {
               onSelect={handleSelectTip}
               onLockedClick={handleLockedClick}
               onWeekendClick={handleWeekendClick}
+              finaleDate={finaleDate}
+              onFinaleClick={() => setShowFinale(true)}
             />
           )}
         </main>
@@ -886,7 +898,7 @@ function CalendarApp() {
       <footer className="relative z-10 border-t border-white/10 px-4 sm:px-8 py-4">
         <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-white/60">
           <div className="flex flex-wrap items-center gap-2">
-            <strong className="text-white/80">Deloitte<span className="text-[#86BC25]">.</span> Transformation &amp; Change</strong>
+            <strong className="text-white/80">Deloitte<span className="text-[#86BC25]">.</span> Human Capital</strong>
             {visitor && (
               <>
                 <span className="text-white/30">|</span>
@@ -975,6 +987,16 @@ function CalendarApp() {
           onNotify={showToast}
           adminEmail={adminEmail}
           onSignOut={handleSignOut}
+        />
+      )}
+
+      {showFinale && (
+        <FinaleCelebration
+          firstName={visitor?.firstName}
+          openedCount={openedAvailableCount}
+          totalCount={slots.length}
+          quizScore={quizScore}
+          onClose={() => setShowFinale(false)}
         />
       )}
 

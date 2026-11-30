@@ -111,7 +111,7 @@ function normalizeQuiz(raw: unknown): TipQuiz | undefined {
 export const EMPTY_TIP_CONTENT: TipContent = {
   title: 'Nouvelle case',
   category: "Cas d'usage",
-  practice: 'Transfo & Change',
+  practice: 'Human Capital',
   emoji: '🎁',
   summary: '',
   content: '',
@@ -185,11 +185,11 @@ function fail(prefix: string, error: { message?: string } | null): never {
 //  Public
 // ---------------------------------------------------------------------------
 export const DEFAULT_SETTINGS: CalendarSettings = {
-  title: 'Le Calendrier de l’Avent de l’IA',
+  title: 'Calendrier de l’Avent - Human Capital',
   subtitle:
     'Chaque jour ouvré, grattez une case pour découvrir une astuce concrète, un usage Copilot ou une ressource utile en mission.',
   start_date: '2026-12-01',
-  end_date: '2026-12-24',
+  end_date: '2026-12-23',
 };
 
 export async function fetchSettings(): Promise<CalendarSettings> {

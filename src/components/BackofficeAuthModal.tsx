@@ -63,7 +63,7 @@ export const BackofficeAuthModal: React.FC<BackofficeAuthModalProps> = ({
             <Lock className="w-7 h-7 text-[#1E293B]" />
           </div>
           <h2 className="font-display text-2xl font-bold text-[#1E293B]">
-            Backoffice Transfo &amp; Change
+            Backoffice Human Capital
           </h2>
           <p className="text-xs font-medium text-[#64748B] mt-1">
             Connectez-vous avec votre compte administrateur pour gérer les cases, l&apos;aperçu et les statistiques.
