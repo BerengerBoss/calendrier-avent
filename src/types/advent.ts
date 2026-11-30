@@ -64,11 +64,26 @@ export interface QuizOption {
  *  - true-false : options are generated automatically from `answer`
  *  - choice     : uses `options` (one or more `correct: true`)
  */
+/** One event of a "timeline" game. Items are written in CHRONOLOGICAL order (= the answer). */
+export interface TimelineItem {
+  label: string;
+  date: string; // displayed as is, ex: "1956"
+  detail?: string; // shown on the final timeline
+}
+
+/** Max events in a timeline game (each one is worth 1 point). */
+export const TIMELINE_MAX_ITEMS = 8;
+
+/** Score key of a timeline event: 100 + question * 10 + item (must match the SQL). */
+export const timelineAnswerIndex = (questionIndex: number, itemIndex: number) =>
+  100 + questionIndex * 10 + itemIndex;
+
 export interface QuizQuestion {
-  kind: 'true-false' | 'choice';
+  kind: 'true-false' | 'choice' | 'timeline';
   question: string;
   answer?: boolean; // true-false only
   options?: QuizOption[]; // choice only
+  items?: TimelineItem[]; // timeline only
   explanation: string; // shown after answering
   sourceLabel?: string;
   sourceUrl?: string;

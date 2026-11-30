@@ -59,9 +59,10 @@ function validateQuiz(value: unknown): value is TipQuiz {
   return q.questions.every((x) => {
     if (!x || typeof x !== 'object') return false;
     const qq = x as Record<string, unknown>;
-    if (qq.kind !== 'true-false' && qq.kind !== 'choice') return false;
+    if (qq.kind !== 'true-false' && qq.kind !== 'choice' && qq.kind !== 'timeline') return false;
     if (typeof qq.question !== 'string') return false;
     if (qq.kind === 'choice' && !Array.isArray(qq.options)) return false;
+    if (qq.kind === 'timeline' && !(Array.isArray(qq.items) && qq.items.length >= 3 && qq.items.length <= 8)) return false;
     return true;
   });
 }
@@ -144,7 +145,7 @@ export const TipForm: React.FC<TipFormProps> = ({ content, dayNumber, onChange, 
     // 1) A quiz alone
     if (Array.isArray(obj.questions)) {
       if (!validateQuiz(obj)) {
-        setImportMsg({ ok: false, text: 'Quiz invalide : chaque question doit avoir "kind" ("choice" ou "true-false") et "question".' });
+        setImportMsg({ ok: false, text: 'Quiz invalide : chaque question doit avoir "kind" ("choice", "true-false" ou "timeline" avec 3 à 8 "items") et "question".' });
         return;
       }
       if (content.quiz && !window.confirm('Remplacer le quiz actuel de cette case ?')) return;

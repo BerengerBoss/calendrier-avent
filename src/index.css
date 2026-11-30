@@ -318,3 +318,16 @@
 @media (prefers-reduced-motion: reduce) {
   .podcast-bar { animation: none; }
 }
+
+/* Timeline game: events appear one after another */
+@keyframes timeline-step-in {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: none; }
+}
+.timeline-step {
+  opacity: 0;
+  animation: timeline-step-in 0.5s ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .timeline-step { animation-duration: 0.01s; }
+}

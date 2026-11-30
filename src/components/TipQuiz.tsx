@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
 import { ArrowRight, ChevronLeft, ChevronRight, ExternalLink, Maximize2, RotateCcw, Trophy, X } from 'lucide-react';
-import { QuizOption, QuizQuestion, QuizSlide, TipQuiz as TipQuizData } from '../types/advent';
+import { QuizOption, QuizQuestion, QuizSlide, TipQuiz as TipQuizData, timelineAnswerIndex } from '../types/advent';
+import { TimelineGame } from './TimelineGame';
 
 interface TipQuizProps {
   quiz: TipQuizData;
@@ -97,6 +98,9 @@ export const TipQuiz: React.FC<TipQuizProps> = ({
   }, [resetKey]);
 
   const total = quiz.questions.length;
+  /** Max score of this quiz: 1 per question, 1 per event for a timeline. */
+  const maxPoints = quiz.questions.reduce((n, q) => n + (q.kind === 'timeline' ? q.items?.length ?? 0 : 1), 0);
+  const [playKey, setPlayKey] = useState(0);
   const question = quiz.questions[Math.min(index, total - 1)];
   const options = useMemo(() => optionsFor(question), [question]);
   const hasVisuals = options.some((o) => o.slide || o.image);
@@ -130,7 +134,7 @@ export const TipQuiz: React.FC<TipQuizProps> = ({
       setZoom(null);
     } else {
       setDone(true);
-      if (score === total) {
+      if (score === maxPoints) {
         confetti({ particleCount: 90, spread: 80, origin: { y: 0.55 }, colors: ['#A8201A', '#1F5A43', '#D9A441', '#FBF6EC'] });
       }
     }
@@ -141,12 +145,13 @@ export const TipQuiz: React.FC<TipQuizProps> = ({
     setPicked(null);
     setScore(0);
     setDone(false);
+    setPlayKey((k) => k + 1);
   };
 
   // ---- Final screen ----
   if (done) {
-    const perfect = score === total;
-    const cum = cumulative && cumulative.total > 0 ? cumulative : { correct: score, total };
+    const perfect = score === maxPoints;
+    const cum = cumulative && cumulative.total > 0 ? cumulative : { correct: score, total: maxPoints };
     return (
       <div className="rounded-2xl border border-[#1C2B24]/15 bg-white p-5 text-center shadow-sm animate-pop-in">
         <div className="text-5xl animate-bounce-in">{perfect ? '🏆' : score > 0 ? '🎉' : '🤓'}</div>
@@ -157,7 +162,7 @@ export const TipQuiz: React.FC<TipQuizProps> = ({
           {cum.correct} / {cum.total} bonne{cum.correct > 1 ? 's' : ''} réponse{cum.correct > 1 ? 's' : ''}
         </div>
         <div className="text-sm text-[#1C2B24]/70 mt-0.5">
-          Ce quiz : {score} / {total}
+          Ce quiz : {score} / {maxPoints}
         </div>
         <p className="text-sm text-[#1C2B24]/70 mt-2">
           {perfect
@@ -214,7 +219,18 @@ export const TipQuiz: React.FC<TipQuizProps> = ({
         )}
       </div>
 
-      <div className="p-4 sm:p-5 space-y-4" key={index}>
+      <div className="p-4 sm:p-5 space-y-4" key={`${index}-${playKey}`}>
+        {question.kind === 'timeline' ? (
+          <TimelineGame
+            question={question}
+            seed={`${resetKey}|${index}|${playKey}`}
+            onItemAnswer={(item, chosen, ok) => onAnswer?.(timelineAnswerIndex(index, item), chosen, ok)}
+            onValidated={(n) => setScore((s) => s + n)}
+            onNext={handleNext}
+            nextLabel={index + 1 < total ? 'Question suivante' : 'Voir mon score'}
+          />
+        ) : (
+        <>
         <p className="font-display text-lg sm:text-xl font-bold leading-snug animate-slide-up">
           {question.question}
         </p>
@@ -428,6 +444,8 @@ export const TipQuiz: React.FC<TipQuizProps> = ({
               </button>
             </div>
           </div>
+        )}
+        </>
         )}
       </div>
     </div>

@@ -19,6 +19,8 @@ import {
   TipMediaKind,
   TipQuiz,
   TrackedEventType,
+  TimelineItem,
+  TIMELINE_MAX_ITEMS,
 } from '../types/advent';
 import { CARD_STYLES } from '../data/cardStyles';
 import { isISODate } from '../utils/calendar';
@@ -93,6 +95,15 @@ function normalizeQuestion(raw: unknown): QuizQuestion | null {
     sourceLabel: optStr(q.sourceLabel),
     sourceUrl: optStr(q.sourceUrl),
   };
+  if (q.kind === 'timeline') {
+    const items: TimelineItem[] = (Array.isArray(q.items) ? q.items : [])
+      .map(obj)
+      .filter((o): o is Record<string, unknown> => o !== null && !!str(o.label).trim() && !!str(o.date).trim())
+      .slice(0, TIMELINE_MAX_ITEMS)
+      .map((o) => ({ label: str(o.label), date: str(o.date), detail: optStr(o.detail) }));
+    if (items.length < 3) return null;
+    return { kind: 'timeline', ...base, items };
+  }
   if (q.kind === 'choice') {
     const options: QuizOption[] = Array.isArray(q.options)
       ? q.options

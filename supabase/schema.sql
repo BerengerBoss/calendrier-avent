@@ -137,11 +137,17 @@ create index if not exists events_visitor_idx on public.events (visitor_id);
 create table if not exists public.quiz_answers (
   visitor_id uuid not null references public.visitors (id) on delete cascade,
   card_date date not null,
-  question_index int not null check (question_index between 0 and 49),
+  -- 0-49 : questions ; 100+ : événements d'une frise (100 + question*10 + événement)
+  question_index int not null,
   correct boolean not null,
   created_at timestamptz not null default now(),
   primary key (visitor_id, card_date, question_index)
 );
+
+-- Bornes des index de réponse (ré-exécutable : remplace l'ancienne contrainte 0-49)
+alter table public.quiz_answers drop constraint if exists quiz_answers_question_index_check;
+alter table public.quiz_answers add constraint quiz_answers_question_index_check
+  check (question_index between 0 and 49 or question_index between 100 and 599);
 
 -- ---------------------------------------------------------------------
 --  Liens de partage (accès anticipé à toutes les cases)
@@ -442,6 +448,23 @@ begin
   end if;
   if not card_accessible(p_card_date, p_share_token) then
     return json_build_object('recorded', false);
+  end if;
+
+  if p_question_index >= 100 then
+    -- Frise : index = 100 + question*10 + événement ; juste si la date placée est la sienne
+    select c.content -> 'quiz' -> 'questions' -> ((p_question_index - 100) / 10) into v_q
+      from cards c where c.publish_date = p_card_date;
+    if v_q is null or v_q ->> 'kind' <> 'timeline'
+       or (v_q -> 'items' -> ((p_question_index - 100) % 10)) is null then
+      return json_build_object('recorded', false);
+    end if;
+    v_correct := p_option_index = (p_question_index - 100) % 10;
+
+    insert into quiz_answers (visitor_id, card_date, question_index, correct)
+    values (p_visitor_id, p_card_date, p_question_index, v_correct)
+    on conflict do nothing;
+    get diagnostics v_inserted = row_count;
+    return json_build_object('recorded', v_inserted > 0, 'correct', v_correct);
   end if;
 
   select c.content -> 'quiz' -> 'questions' -> p_question_index into v_q

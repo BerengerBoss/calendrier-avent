@@ -65,6 +65,7 @@ export const ScratchModal: React.FC<ScratchModalProps> = ({
   onQuizAnswer,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sizeRef = useRef({ w: 640, h: 330 });
   const isDrawingRef = useRef(false);
   const lastPosRef = useRef<{ x: number; y: number } | null>(null);
   const strokeCountRef = useRef(0);
@@ -105,8 +106,15 @@ export const ScratchModal: React.FC<ScratchModalProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const w = canvas.width;
-    const h = canvas.height;
+    // Draw at the real displayed size (sharp, never stretched), in CSS pixels
+    // layout size (ignores the opening scale animation of the modal)
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, canvas.clientWidth);
+    const h = Math.max(1, canvas.clientHeight);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sizeRef.current = { w, h };
 
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, w, h);
@@ -119,7 +127,7 @@ export const ScratchModal: React.FC<ScratchModalProps> = ({
     ctx.fillRect(0, h * 0.7 - 8, w, 16);
 
     ctx.save();
-    const boxW = 250;
+    const boxW = Math.min(250, w - 32);
     const boxH = 96;
     const bx = (w - boxW) / 2;
     const by = (h - boxH) / 2;
@@ -150,7 +158,22 @@ export const ScratchModal: React.FC<ScratchModalProps> = ({
     strokeCountRef.current = 0;
     if (!isOpened && !isFutureLocked) {
       const timer = requestAnimationFrame(() => initFoilCanvas());
-      return () => cancelAnimationFrame(timer);
+      // Follow the width of the screen / modal (only while nothing has been scratched)
+      const canvas = canvasRef.current;
+      const ro =
+        canvas && typeof ResizeObserver !== 'undefined'
+          ? new ResizeObserver(() => {
+              const changed =
+                Math.abs(canvas.clientWidth - sizeRef.current.w) > 2 ||
+                Math.abs(canvas.clientHeight - sizeRef.current.h) > 2;
+              if (changed && strokeCountRef.current === 0) initFoilCanvas();
+            })
+          : null;
+      if (canvas && ro) ro.observe(canvas);
+      return () => {
+        cancelAnimationFrame(timer);
+        ro?.disconnect();
+      };
     }
   }, [tip.day, isOpened, isFutureLocked, initFoilCanvas]);
 
@@ -189,12 +212,13 @@ export const ScratchModal: React.FC<ScratchModalProps> = ({
     return pct;
   };
 
+  // CSS pixels (the context is already scaled by the device pixel ratio)
   const getPointerPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current!;
-    const rect = canvas.getBoundingClientRect();
+    const rect = canvasRef.current!.getBoundingClientRect();
+    const { w, h } = sizeRef.current;
     return {
-      x: ((e.clientX - rect.left) * canvas.width) / rect.width,
-      y: ((e.clientY - rect.top) * canvas.height) / rect.height,
+      x: ((e.clientX - rect.left) * w) / rect.width,
+      y: ((e.clientY - rect.top) * h) / rect.height,
     };
   };
 
@@ -289,7 +313,7 @@ export const ScratchModal: React.FC<ScratchModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`animate-pop-in relative w-full ${wideQuiz ? 'max-w-5xl' : 'max-w-2xl'} max-h-[92vh] overflow-y-auto rounded-3xl bg-[#FBF6EC] border-[3px] border-[#1C2B24]/15 shadow-sm p-5 sm:p-7`}
+        className={`animate-pop-in relative w-full ${wideQuiz && showFullContent ? 'max-w-5xl' : 'max-w-2xl'} max-h-[92vh] overflow-y-auto rounded-3xl bg-[#FBF6EC] border-[3px] border-[#1C2B24]/15 shadow-sm p-5 sm:p-7`}
       >
         {/* Top Modal Header */}
         <div className="flex items-center justify-between gap-3 mb-5">
