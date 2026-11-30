@@ -107,6 +107,10 @@ export const FinaleCelebration: React.FC<FinaleCelebrationProps> = ({
   }, [onClose]);
 
   const icon = `${import.meta.env.BASE_URL}icon-512.png`;
+  // Title size follows the text length so "Merci Prénom !" always fits on screen
+  const name = (firstName ?? '').trim();
+  const titleChars = `Merci ${name} !`.length;
+  const titleSize = `clamp(40px, ${(150 / titleChars).toFixed(2)}vw, 180px)`;
   const quizPct = quizScore.total > 0 ? Math.round((quizScore.correct / quizScore.total) * 100) : null;
 
   return (
@@ -161,10 +165,11 @@ export const FinaleCelebration: React.FC<FinaleCelebrationProps> = ({
         </p>
 
         <h1
-          className="finale-in finale-title font-display font-semibold leading-none mt-3 text-[clamp(72px,16vw,190px)]"
-          style={{ animationDelay: '0.9s' }}
+          className="finale-in finale-title font-display font-semibold leading-[1.05] mt-3 w-full max-w-[94vw] break-words [text-wrap:balance]"
+          style={{ animationDelay: '0.9s', fontSize: titleSize }}
         >
-          Merci{firstName ? ` ${firstName}` : ''} !
+          {/* "!" stays glued to the name; "Merci" may wrap above a very long name */}
+          Merci{name ? <> {name}{'\u00A0'}!</> : '\u00A0!'}
         </h1>
 
         <p
